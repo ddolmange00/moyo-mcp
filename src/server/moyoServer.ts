@@ -40,8 +40,13 @@ interface MoyoRoomServerContext {
 export function createMoyoHttpApp(options: MoyoHttpAppOptions) {
   const store = options.store ?? new InMemoryMoyoStore();
   const roomContexts = new Map<string, MoyoRoomServerContext>();
+  // host를 '0.0.0.0'으로 두면 SDK의 자동 DNS 리바인딩 보호(로컬호스트 전용 Host 검사)가 꺼진다.
+  // 클라우드(카카오 KC) 프록시 뒤에서는 임의 Host로 들어오므로 이게 필요하다.
+  // 명시적으로 allowedHosts가 설정된 경우에만 호스트 화이트리스트 검사를 적용한다.
   const app = createMcpExpressApp(
-    options.allowedHosts && options.allowedHosts.length > 0 ? { allowedHosts: options.allowedHosts } : undefined
+    options.allowedHosts && options.allowedHosts.length > 0
+      ? { host: '0.0.0.0', allowedHosts: options.allowedHosts }
+      : { host: '0.0.0.0' }
   );
 
   const healthHandler = (_req: Parameters<Parameters<typeof app.get>[1]>[0], res: Parameters<Parameters<typeof app.get>[1]>[1]) => {
