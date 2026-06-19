@@ -1,0 +1,6 @@
+.env
+.playwright-cli
+android
+ios
+node_modules
+output

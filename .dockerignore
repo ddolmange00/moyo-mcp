@@ -1,0 +1,14 @@
+node_modules
+dist
+.vercel
+.playwright-cli
+android
+ios
+output
+public
+*.log
+.env
+.env.*
+!.env.example
+.git
+.gitignore
