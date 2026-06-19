@@ -14,6 +14,10 @@ COPY tsconfig.json ./
 COPY src ./src
 COPY moyo-playmcp-icon.png ./
 
+# KC는 환경변수 주입 UI가 없으므로, 빌드 설정(kc.env)을 .env로 심어 런타임에 로드한다.
+# (kc.env에는 카카오 장소키·Redis URL·공개 베이스URL이 들어 있어 비공개 저장소 전제다.)
+COPY kc.env ./.env
+
 # 카카오 클라우드/컨테이너 런타임이 주입하는 PORT를 사용(기본 8787)
 ENV PORT=8787
 EXPOSE 8787

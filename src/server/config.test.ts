@@ -55,7 +55,7 @@ describe('MOYO server config', () => {
     expect(config.llmIntentEndpoint).toBe('https://api.openai.com/v1/chat/completions');
   });
 
-  it('derives the public base URL and allowed host from Vercel production URL when explicit values are absent', () => {
+  it('derives the public base URL from Vercel production URL but leaves host check off unless explicitly enabled', () => {
     const config = createMoyoServerConfig({
       PORT: '3000',
       KAKAO_REST_API_KEY: 'server-rest-key',
@@ -64,7 +64,8 @@ describe('MOYO server config', () => {
 
     expect(config.publicBaseUrl).toBe('https://moyo-project.vercel.app');
     expect(config.tourApiServiceKey).toBe('');
-    expect(config.allowedHosts).toEqual(['moyo-project.vercel.app']);
+    // 명시적 MOYO_ALLOWED_HOSTS가 없으면 호스트 검사를 켜지 않는다(클라우드 프록시 호환).
+    expect(config.allowedHosts).toEqual([]);
   });
 
   it('keeps explicit public URL and allowed hosts ahead of platform-derived defaults', () => {

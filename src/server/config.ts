@@ -30,8 +30,13 @@ export function createMoyoServerConfig(env: NodeJS.ProcessEnv): MoyoServerConfig
     .split(',')
     .map((host) => host.trim())
     .filter(Boolean);
-  if (allowedHosts.length === 0 && publicBaseUrl) {
-    allowedHosts.push(new URL(publicBaseUrl).host);
+  // 호스트 검사를 "명시적으로" 켰을 때만(MOYO_ALLOWED_HOSTS 지정) 공개 URL 호스트도 함께 허용한다.
+  // 그렇지 않으면 allowedHosts를 비워둬(=호스트 검사 끔) 클라우드 프록시/내부 헬스체크가 막히지 않게 한다.
+  if (allowedHosts.length > 0 && publicBaseUrl) {
+    const publicHost = new URL(publicBaseUrl).host;
+    if (!allowedHosts.includes(publicHost)) {
+      allowedHosts.push(publicHost);
+    }
   }
 
   return {
