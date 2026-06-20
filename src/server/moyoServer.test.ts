@@ -404,8 +404,13 @@ describe('MOYO HTTP and MCP server', () => {
     await callTalkToMoyo(app, 'demo-room', '모요야 우리 강남 맛집 갔었어', '2026-08-12');
 
     const response = await callTalkToMoyo(app, 'demo-room', '모요야 우리 추억 지도 보여줘', '2026-08-12');
-    expect(response.body.result.content[0].text).toContain('추억 지도');
-    expect(response.body.result.content[0].text).toContain('/api/memory-map?');
+    const text = response.body.result.content[0].text as string;
+    expect(text).toContain('추억 지도');
+    expect(text).toContain('/api/memory-map?');
+    // 호스트 LLM이 인라인 이미지를 떨궈도 살아남도록 텍스트 링크 폴백을 함께 제공한다.
+    expect(text).toContain('🗺️ [추억 지도 이미지 열기](');
+    // 모든 응답 앞에 "그대로 보여주세요" 표시 지침이 붙는다.
+    expect(text).toContain('표시 안내');
 
     const image = await request(app).get('/api/memory-map?places=강남%20맛집~맛집~2026-08-12&total=1');
     expect(image.status).toBe(200);
