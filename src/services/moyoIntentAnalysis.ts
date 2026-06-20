@@ -48,6 +48,7 @@ export const MOYO_INTENTS: readonly ChatIntent[] = [
   'best_meeting',
   'show_memory',
   'forget_memory',
+  'group_analysis',
   'smalltalk',
   'fallback'
 ];
@@ -157,6 +158,7 @@ export function createCloudMoyoIntentAnalyzer(options: CloudMoyoIntentAnalyzerOp
               '- remember_preference: 멤버 취향 알려주기. ("지현이는 조용한 카페 좋아해")',
               '- confirm_place: 직전 추천 중 하나로 결정·저장. ("1번으로 하자", "거기로 정하자")',
               '- memory_map: 함께 간 곳 지도/요약. ("우리 추억 지도 보여줘")',
+              '- group_analysis: 단톡방 성향/MBTI/결산 분석. 등록된 방문·취향으로 단톡방 유형을 도출. ("우리 단톡방 분석해줘", "단톡방 MBTI", "우리 결산 보여줘")',
               '- memory_recall: 과거 추억 회상 질문. ("우리 첫 여행 언제였어")',
               '- show_memory: 모요가 뭘 기억하는지 보기. ("뭐 기억해")',
               '- forget_memory: 기억 삭제 요청(전체 또는 "방금 거"). ("기억 지워줘", "방금 거 잊어줘")',

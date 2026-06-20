@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { createGroupCardSvg } from './groupCardImage';
+
+describe('createGroupCardSvg', () => {
+  const svg = createGroupCardSvg({
+    code: 'RKQF',
+    typeName: '성수 단골형 카페러버',
+    blurb: '조용히 즐기는 즉흥파 — 익숙한 동네에 정착한 단톡방이에요.',
+    topAreas: [{ area: '성수', count: 3 }, { area: '강남', count: 1 }],
+    categoryMix: [{ label: '카페', pct: 75 }, { label: '미식', pct: 25 }],
+    tasteTags: ['조용한 곳', '디저트']
+  });
+
+  it('renders a valid standalone SVG with the type name and code', () => {
+    expect(svg.startsWith('<?xml')).toBe(true);
+    expect(svg).toContain('<svg');
+    expect(svg).toContain('성수 단골형 카페러버');
+    expect(svg).toContain('RKQF');
+  });
+
+  it('highlights the chosen pole letter on each of the 4 axes', () => {
+    // 선택된 글자(R/K/Q/F)가 노브 텍스트로 들어간다.
+    for (const letter of ['R', 'K', 'Q', 'F']) {
+      expect(svg).toContain(`>${letter}</text>`);
+    }
+  });
+
+  it('draws area bars and taste chips from the evidence', () => {
+    expect(svg).toContain('자주 간 동네');
+    expect(svg).toContain('성수');
+    expect(svg).toContain('3회');
+    expect(svg).toContain('우리 취향');
+    expect(svg).toContain('조용한 곳');
+  });
+
+  it('does not embed raw emoji characters (vectors only, safe to rasterize)', () => {
+    expect(/\p{Extended_Pictographic}/u.test(svg)).toBe(false);
+  });
+
+  it('survives empty data without throwing', () => {
+    const empty = createGroupCardSvg({ code: '----', typeName: '우리 단톡방', blurb: '', topAreas: [], categoryMix: [], tasteTags: [] });
+    expect(empty).toContain('<svg');
+  });
+});

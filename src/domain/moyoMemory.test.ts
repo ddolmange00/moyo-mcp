@@ -55,6 +55,22 @@ describe('intent detection', () => {
     });
     expect(result.intent).not.toBe('remember_visit');
   });
+
+  it('treats "X 먹었어" with a place/category signal as a visit report', () => {
+    expect(detectRememberVisitText('우리그제강남소문난집한식먹었어')).toBe(true);
+    const result = talkToMoyo(createMoyo('room-1', '2026-08-01'), {
+      roomId: 'room-1',
+      userText: '모요야 우리 그제 강남 소문난집 한식 먹었어',
+      today
+    });
+    expect(result.intent).toBe('remember_visit');
+    expect(result.updatedMoyo.placeMemories?.[0].area).toBe('강남');
+    expect(result.updatedMoyo.placeMemories?.[0].category).toBe('맛집');
+  });
+
+  it('does NOT treat a bare "밥 먹었어" (no place signal) as a visit report', () => {
+    expect(detectRememberVisitText('밥먹었어')).toBe(false);
+  });
 });
 
 describe('memory-aware recommendation', () => {
