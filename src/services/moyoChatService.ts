@@ -16,6 +16,7 @@ import type { MemberPreference, PlaceMemory } from '../domain/moyo.js';
 import { withCategoryEmoji } from '../domain/categoryEmoji.js';
 import { detectNudgeMuteIntent } from '../domain/moyoNudge.js';
 import { buildMemoryReferenceLine, findRelatedVisits } from '../domain/moyoMemory.js';
+import { analyzeGroupProfile, detectTasteAwarePlaceText, type GroupProfile } from '../domain/moyoGroupProfile.js';
 
 export interface EnhancedMoyoChatResult extends Omit<MoyoChatResult, 'cards'> {
   cards?: MoyoPlaceRecommendationResult['cards'];
@@ -35,7 +36,13 @@ export async function talkToMoyoWithRecommendations(
 ): Promise<EnhancedMoyoChatResult> {
   const hintedInput = applyLocationHintsForMidpoint(input);
   // 음소거 명령("모요야 조용히")은 직전 장소 검색의 follow-up으로 재작성되면 안 된다.
-  const contextualInput = detectNudgeMuteIntent(hintedInput.userText) !== null ? hintedInput : applyPreviousPlaceContext(hintedInput);
+  const previousAware = detectNudgeMuteIntent(hintedInput.userText) !== null ? hintedInput : applyPreviousPlaceContext(hintedInput);
+  // 🎯 취향 맞춤 추천(Part B): "우리가 좋아할 만한/우리 취향" 류 멘트일 때만, 단톡방 프로필을
+  // 분석해 지역이 비어 있으면 자주 간 동네를 채워 넣는다(일반 "맛집 추천"은 건드리지 않는다).
+  const tasteAware = detectTasteAwarePlaceText(input.userText.replace(/\s/gu, ''));
+  const tasteProfile = tasteAware ? analyzeGroupProfile(moyo) : null;
+  const tasteHasData = tasteProfile !== null && (tasteProfile.visitCount > 0 || tasteProfile.tasteTags.length > 0);
+  const contextualInput = tasteHasData ? applyGroupTasteAwareContext(previousAware, tasteProfile) : previousAware;
   const intentAnalysis = await analyzeIntentSafely(contextualInput, kakaoOptions.intentAnalyzer);
   const effectiveInput = applyMoyoIntentAnalysis(contextualInput, intentAnalysis);
   const result = talkToMoyo(moyo, effectiveInput);
@@ -77,6 +84,11 @@ export async function talkToMoyoWithRecommendations(
     ? buildMemoryReferenceLine(moyo, recommendation.query.detectedLocation)
     : null;
   const withMemoryReference = (text: string): string => (memoryReference ? `${text}\n\n${memoryReference}` : text);
+  // 🎯 취향 맞춤 추천일 때만, "왜 이 결을 골랐는지"를 단톡방 누적 데이터로 설명한다.
+  const tasteBlock = tasteHasData && tasteProfile && recommendation.source !== 'needs-clarification'
+    ? formatTasteAwareBlock(tasteProfile)
+    : null;
+  const withTaste = (text: string): string => (tasteBlock ? `${tasteBlock}\n\n${text}` : text);
   const groupPreferences = moyo.memberPreferences ?? [];
   // 이미 cuisine/테마로 묶인 결과(groupLabel 보유)엔 그룹취향 블록을 덧붙이지 않는다(장황·노이즈 방지).
   // 멤버 취향은 평면 카테고리(예: 강남 카페)에서 후보를 차별화할 때 가장 유용하다.
@@ -89,7 +101,7 @@ export async function talkToMoyoWithRecommendations(
   if (!useGroupRanking) {
     return {
       ...result,
-      bubbleText: withMemoryReference(formatRecommendationBubble(recommendation)),
+      bubbleText: withTaste(withMemoryReference(formatRecommendationBubble(recommendation))),
       cards: recommendation.cards,
       placeSource: recommendation.source,
       placeQuery: recommendation.query,
@@ -100,7 +112,7 @@ export async function talkToMoyoWithRecommendations(
   const ranked = rankCardsForGroup(recommendation.cards, groupPreferences);
   return {
     ...result,
-    bubbleText: `${withMemoryReference(formatRecommendationBubble({ ...recommendation, cards: ranked.cards }))}\n\n${formatGroupTasteBlock(ranked, groupPreferences)}`,
+    bubbleText: `${withTaste(withMemoryReference(formatRecommendationBubble({ ...recommendation, cards: ranked.cards })))}\n\n${formatGroupTasteBlock(ranked, groupPreferences)}`,
     cards: ranked.cards,
     placeSource: recommendation.source,
     placeQuery: recommendation.query,
@@ -146,6 +158,47 @@ function extractAreaFromHint(hint: string): string | undefined {
   }
   const afterColon = hint.split(/[:：]/u).pop()?.trim();
   return afterColon && afterColon.length > 0 ? afterColon : undefined;
+}
+
+/**
+ * 🎯 취향 맞춤 추천(Part B): "우리가 좋아할 만한" 류 멘트에서 지역이 비어 있으면,
+ * 단톡방이 자주 간 동네를 채워 넣어 "우리를 아는" 추천이 되게 한다.
+ * 사용자가 직접 지역을 말했으면 그 의도를 존중하고 건드리지 않는다.
+ */
+function applyGroupTasteAwareContext(input: MoyoChatInput, profile: GroupProfile): MoyoChatInput {
+  const topArea = profile.topAreas[0]?.area;
+  if (!topArea) {
+    return input;
+  }
+  const hasArea = /[가-힣A-Za-z0-9]+(?:역|동|구|시)/u.test(input.userText)
+    || profile.topAreas.some((a) => input.userText.includes(a.area));
+  if (hasArea) {
+    return input;
+  }
+  const rest = input.userText.replace(/^모요야[,\s]*/u, '').trim();
+  return {
+    ...input,
+    userText: `모요야 ${topArea} ${rest}`
+  };
+}
+
+/** 취향 맞춤 추천의 "왜 이렇게 골랐는지"를 단톡방 누적 데이터로 설명하는 블록. */
+function formatTasteAwareBlock(profile: GroupProfile): string {
+  const bits: string[] = [];
+  if (profile.topAreas.length > 0) {
+    bits.push(`자주 가는 ${profile.topAreas[0].area}`);
+  }
+  const topCategory = profile.categoryMix.find((c) => c.label !== '그외');
+  if (topCategory) {
+    bits.push(`${topCategory.label} 위주(${topCategory.pct}%)`);
+  }
+  if (profile.tasteTags.length > 0) {
+    bits.push(`${profile.tasteTags.slice(0, 2).join('·')} 선호`);
+  }
+  const reason = bits.length > 0
+    ? `너희 단톡방은 ${bits.join(', ')}라, 그 결에 맞춰 골랐어.`
+    : '우리 단톡방에 쌓인 취향에 맞춰 골랐어.';
+  return `🎯 우리 취향 저격 추천\n${reason}`;
 }
 
 function applyPreviousPlaceContext(input: MoyoChatInput): MoyoChatInput {

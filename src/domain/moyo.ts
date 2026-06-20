@@ -29,6 +29,7 @@ import {
   hasRememberedData,
   summarizeWhatMoyoRemembers
 } from './moyoPrivacy.js';
+import { analyzeGroupProfile, detectGroupAnalysisText, formatGroupAnalysis } from './moyoGroupProfile.js';
 
 export type MoyoStage = '새싹 모요' | '뽀송 모요' | '꽃송 모요';
 
@@ -178,6 +179,7 @@ export type ChatIntent =
   | 'show_memory'
   | 'forget_memory'
   | 'nudge_setting'
+  | 'group_analysis'
   | 'smalltalk'
   | 'fallback';
 
@@ -600,6 +602,10 @@ export function talkToMoyo(moyo: Moyo, input: MoyoChatInput): MoyoChatResult {
     return buildChatResult(startedExperience, withChatExperience, 'memory_map', moyoBubble(summarizeMemoryMap(withChatExperience)));
   }
 
+  if (intent === 'group_analysis') {
+    return buildChatResult(startedExperience, withChatExperience, 'group_analysis', moyoBubble(formatGroupAnalysis(analyzeGroupProfile(withChatExperience))));
+  }
+
   if (intent === 'remember_visit') {
     const visit = parsePlaceVisit(cleanText, input.today);
     const remembered = rememberPlaceVisit(withChatExperience, visit);
@@ -747,6 +753,9 @@ function birthdayMemoryFromBirthday(birthday: Birthday): MemoryEvent {
 
 function detectChatIntent(text: string): ChatIntent {
   const compact = text.replace(/\s/g, '');
+  if (detectGroupAnalysisText(compact)) {
+    return 'group_analysis';
+  }
   if (detectMemoryMapText(compact)) {
     return 'memory_map';
   }

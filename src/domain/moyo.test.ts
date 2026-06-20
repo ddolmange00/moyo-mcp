@@ -10,7 +10,7 @@ import {
   getCelebrations,
   performCareAction
 } from './moyo';
-import { talkToMoyo } from './moyo';
+import { talkToMoyo, type Moyo } from './moyo';
 
 describe('MOYO domain', () => {
   it('creates one default MOYO for a group room', () => {
@@ -509,5 +509,27 @@ describe('MOYO domain', () => {
     expect(result.bubbleText).toContain('안경');
     expect(result.bubbleText).toContain('후드티');
     expect(result.updatedMoyo.customLook?.imagePrompt).toContain('MOYO');
+  });
+
+  it('routes "단톡방 분석/MBTI" into a group_analysis built from registered visits', () => {
+    const moyo: Moyo = {
+      ...createMoyo('room-1', '2026-06-20'),
+      placeMemories: [
+        { id: 'v1', name: '어니언', area: '성수', category: '카페', date: '2026-06-01' },
+        { id: 'v2', name: '대림창고', area: '성수', category: '디저트', date: '2026-06-05' },
+        { id: 'v3', name: '소문난집', area: '강남', category: '한식', date: '2026-06-10' }
+      ],
+      memberPreferences: [{ member: '지현', tags: ['조용한 카페'] }]
+    };
+
+    const result = talkToMoyo(moyo, {
+      roomId: 'room-1',
+      userText: '모요야 우리 단톡방 MBTI 분석해줘',
+      today: '2026-06-20'
+    });
+
+    expect(result.intent).toBe('group_analysis');
+    expect(result.bubbleText).toContain('우리 단톡방은');
+    expect(result.bubbleText).toContain('성수');
   });
 });

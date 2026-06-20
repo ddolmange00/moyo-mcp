@@ -16,6 +16,8 @@ import type { TourApiFetcher } from '../integrations/tourApi.js';
 import { createPlaceMapSvg } from './placeMapImage.js';
 import { createCustomMoyoSvg } from './customMoyoImage.js';
 import { createMoyoCardSvg } from './moyoCardImage.js';
+import { createGroupCardSvg } from './groupCardImage.js';
+import { analyzeGroupProfile } from '../domain/moyoGroupProfile.js';
 
 export interface MoyoHttpAppOptions {
   kakaoRestApiKey: string;
@@ -117,6 +119,29 @@ export function createMoyoHttpApp(options: MoyoHttpAppOptions) {
     res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.status(200).send(createCustomMoyoSvg(items));
+  });
+
+  app.get('/api/group-card', (req, res) => {
+    const split = (value: unknown): string[] => String(singleQueryValue(value) ?? '').split('|').map((s) => s.trim()).filter(Boolean);
+    const topAreas = split(req.query.areas).map((entry) => {
+      const [area, count] = entry.split('~');
+      return { area, count: Number(count) || 0 };
+    });
+    const categoryMix = split(req.query.cats).map((entry) => {
+      const [label, pct] = entry.split('~');
+      return { label, pct: Number(pct) || 0 };
+    });
+    const svg = createGroupCardSvg({
+      code: singleQueryValue(req.query.code) ?? '----',
+      typeName: singleQueryValue(req.query.type) ?? '우리 단톡방',
+      blurb: singleQueryValue(req.query.blurb) ?? '',
+      topAreas,
+      categoryMix,
+      tasteTags: split(req.query.tags)
+    });
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=600');
+    res.status(200).send(svg);
   });
 
   app.get('/api/memory-map', (req, res) => {
@@ -244,14 +269,15 @@ export function createMoyoMcpServer(
         '',
         '■ 모요만의 차별점',
         '- 우리를 아는 추천: 단톡방이 함께 다녀온 장소를 기억했다가 다음 추천에 엮어줍니다.',
+        '- 단톡방 MBTI·결산: 등록된 방문·취향만으로 우리 단톡방의 성향(자주 간 동네·입맛·분위기)을 4축 유형으로 분석해 공유 카드로 보여주고, "우리가 좋아할 만한 곳" 추천에 그대로 반영합니다.',
         '- 그룹 취향 균형: 멤버별 취향을 모아 아무도 소외되지 않게(least-misery) 후보를 고르고, 충족/미충족을 정직하게 보여줍니다.',
         '- 추억 지도: 함께 다녀온 곳을 지도 이미지로 그려줍니다.',
         '',
         '■ 처리하는 요청',
-        '장소/맛집/카페/영화관 추천(조건 필터+추천 이유, 맛집은 한식·중식·일식 등 종류별·테마별 세분화), 두 곳 이상의 중간지점(멤버 위치 종합), 회식·데이트·산책·자전거 테마 코스, 약속 날짜 자동 조율("나 토요일 가능해" 모아 최적 날짜 선정), 생일·기념일 챙김, 함께 간 곳 기억·멤버 취향 기억, 추억 회상·추억 지도, 집사 랭킹, 밥/물/산책/씻기/재워주기 돌봄, 모요 외형 커스터마이징.',
+        '장소/맛집/카페/영화관 추천(조건 필터+추천 이유, 맛집은 한식·중식·일식 등 종류별·테마별 세분화), 취향 맞춤 추천("우리가 좋아할 만한 곳"=누적 취향 반영), 단톡방 분석·MBTI·결산, 두 곳 이상의 중간지점(멤버 위치 종합), 회식·데이트·산책·자전거 테마 코스, 약속 날짜 자동 조율("나 토요일 가능해" 모아 최적 날짜 선정), 생일·기념일 챙김, 함께 간 곳 기억·멤버 취향 기억, 추억 회상·추억 지도, 집사 랭킹, 밥/물/산책/씻기/재워주기 돌봄, 모요 외형 커스터마이징.',
         '',
         '■ 호출 예시',
-        '"모요야 강남이랑 홍대 중간 맛집 추천해줘" · "모요야 지현이는 조용한 카페 좋아해" · "모요야 우리 어제 성수 어니언 카페 갔었어" · "모요야 우리 추억 지도 보여줘" · "모요야 민수 생일 8월 12일로 기억해줘" · "모요야 밥 줘"',
+        '"모요야 강남이랑 홍대 중간 맛집 추천해줘" · "모요야 우리 단톡방 MBTI 분석해줘" · "모요야 우리가 좋아할 만한 맛집 추천해줘" · "모요야 지현이는 조용한 카페 좋아해" · "모요야 우리 어제 성수 어니언 카페 갔었어" · "모요야 우리 추억 지도 보여줘" · "모요야 민수 생일 8월 12일로 기억해줘" · "모요야 밥 줘"',
         '',
         '결과: 모요의 말풍선 답변 + 추천 장소 카드/지도 이미지 + XP·레벨·컨디션. 단톡방(roomId)별로 성장·기억·취향이 영구 저장됩니다.'
       ].join('\n'),
@@ -414,6 +440,14 @@ function formatMoyoMcpText(result: EnhancedMoyoChatResult, publicBaseUrl?: strin
     lines.push('', '추억 지도', `![우리 단톡방 추억 지도](${buildMemoryMapImageUrl(normalizedPublicBaseUrl, result.updatedMoyo)})`);
   }
 
+  // 단톡방 MBTI/결산: 분석 데이터가 있을 때만 공유 카드를 함께 보여준다.
+  if (normalizedPublicBaseUrl && result.intent === 'group_analysis') {
+    const profile = analyzeGroupProfile(result.updatedMoyo);
+    if (profile.visitCount > 0 || profile.tasteTags.length > 0) {
+      lines.push('', '단톡방 결산 카드', `![우리 단톡방 MBTI 결산](${buildGroupCardImageUrl(normalizedPublicBaseUrl, result.updatedMoyo)})`);
+    }
+  }
+
   // 상태 카드(다마고치형)는 "돌봄(밥·물·씻기 등)"이나 "상태/레벨/경험치 조회"일 때만 보여준다.
   // 추천·약속 같은 응답엔 붙이지 않아 카드가 지나치게 자주 뜨지 않게 한다.
   const showsMoyoCard = result.intent === 'care' || result.intent === 'status';
@@ -490,6 +524,19 @@ function buildPlaceMapImageUrl(baseUrl: string, card: NonNullable<EnhancedMoyoCh
 
 function buildKakaoMapLink(card: NonNullable<EnhancedMoyoChatResult['cards']>[number]): string {
   return `https://map.kakao.com/link/map/${encodeURIComponent(card.title)},${card.y},${card.x}`;
+}
+
+function buildGroupCardImageUrl(baseUrl: string, moyo: Moyo): string {
+  const profile = analyzeGroupProfile(moyo);
+  const params = new URLSearchParams({
+    code: profile.code,
+    type: profile.typeName,
+    blurb: profile.blurb,
+    areas: profile.topAreas.map((a) => `${a.area}~${a.count}`).join('|'),
+    cats: profile.categoryMix.map((c) => `${c.label}~${c.pct}`).join('|'),
+    tags: profile.tasteTags.join('|')
+  });
+  return `${baseUrl}/api/group-card?${params.toString()}`;
 }
 
 function buildMemoryMapImageUrl(baseUrl: string, moyo: Moyo): string {

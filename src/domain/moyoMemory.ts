@@ -1,6 +1,10 @@
 import { formatDate, type Moyo, type PlaceMemory } from './moyo.js';
 
-const visitVerbs = ['갔었어', '갔었', '갔어', '갔다왔', '다녀왔', '다녀옴', '다녀와', '가봤', '방문했', '들렀', '먹고왔', '놀다왔'];
+// 명확한 방문 동사(이것만으로 방문 보고로 본다).
+const strongVisitVerbs = ['갔었어', '갔었', '갔어', '갔다왔', '다녀왔', '다녀옴', '다녀와', '가봤', '방문했', '들렀', '먹고왔', '놀다왔'];
+// 식사/음주 동사는 흔하지만 모호("밥 먹었어?")해서, 지역·카테고리 단서가 함께 있을 때만 방문으로 본다.
+const weakVisitVerbs = ['먹었어', '먹었', '먹음', '마셨어', '마셨', '갔다옴', '놀았어'];
+const visitVerbs = [...strongVisitVerbs, ...weakVisitVerbs];
 const memoryMapCues = ['추억지도', '추억보여', '추억뭐', '어디어디', '어디갔었', '어디다녔', '다녀온곳', '다녔던곳', '우리갔던', '함께간곳', '추억카드'];
 
 const areaAliases = [
@@ -11,7 +15,7 @@ const areaAliases = [
 
 const categoryRules: Array<{ label: string; keywords: string[] }> = [
   { label: '카페', keywords: ['카페', '커피', '브런치'] },
-  { label: '맛집', keywords: ['맛집', '식당', '밥집', '국밥', '고깃집', '고기', '파스타', '횟집', '초밥'] },
+  { label: '맛집', keywords: ['맛집', '식당', '밥집', '국밥', '고깃집', '고기', '파스타', '횟집', '초밥', '한식', '중식', '일식', '양식', '분식', '치킨', '곱창', '삼겹', '냉면', '라멘', '쌀국수'] },
   { label: '술집', keywords: ['술집', '포차', '이자카야', '와인바', '호프', '펍', '바'] },
   { label: '빵집', keywords: ['빵집', '베이커리', '디저트', '케이크'] },
   { label: '공원', keywords: ['공원', '산책', '한강'] },
@@ -22,7 +26,22 @@ const fillerWords = ['우리', '저번에', '지난번에', '지난번', '저번
 
 /** "모요야 우리 어제 성수 블루보틀 갔었어"류의 방문 보고 의도. */
 export function detectRememberVisitText(compactText: string): boolean {
-  return visitVerbs.some((verb) => compactText.includes(verb));
+  if (strongVisitVerbs.some((verb) => compactText.includes(verb))) {
+    return true;
+  }
+  // 식사/음주 동사는 지역 또는 카테고리 단서가 함께 있을 때만 방문 보고로 인정한다.
+  if (weakVisitVerbs.some((verb) => compactText.includes(verb))) {
+    return hasPlaceSignal(compactText);
+  }
+  return false;
+}
+
+/** 방문 보고로 보려면 필요한 장소 단서(지역명 또는 업종 키워드)가 있는지. */
+function hasPlaceSignal(compactText: string): boolean {
+  if (areaAliases.some((alias) => compactText.includes(alias))) {
+    return true;
+  }
+  return categoryRules.some((rule) => rule.keywords.some((keyword) => compactText.includes(keyword)));
 }
 
 /** "모요야 우리 추억 지도 보여줘" / "우리 어디어디 갔었지?"류의 추억 지도 의도. */

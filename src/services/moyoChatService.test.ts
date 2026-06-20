@@ -135,6 +135,62 @@ describe('MOYO chat service with Kakao recommendations', () => {
     expect(result.bubbleText).toContain('지현');
   });
 
+  it('taste-aware "우리가 좋아할 만한" fills in the room\'s top area and adds a why-block', async () => {
+    const fetcher = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        documents: [
+          { place_name: '성수 새로운맛집', road_address_name: '서울 성동구 성수일로 9', distance: '60', place_url: 'https://place.map.kakao.com/9', category_name: '음식점 > 카페', x: '127.05', y: '37.54' }
+        ]
+      })
+    });
+
+    const moyo = {
+      ...createMoyo('room-1', '2026-08-01'),
+      placeMemories: [
+        { id: 'v1', name: '어니언', area: '성수', category: '카페', date: '2026-08-01' },
+        { id: 'v2', name: '대림창고', area: '성수', category: '디저트', date: '2026-08-03' }
+      ],
+      memberPreferences: [{ member: '지현', tags: ['조용한 카페'] }]
+    };
+
+    const result = await talkToMoyoWithRecommendations(moyo, {
+      roomId: 'room-1',
+      // 지역을 안 말했지만 "우리가 좋아할 만한"이라 누적 동네(성수)로 채워져야 한다.
+      userText: '모요야 우리가 좋아할 만한 맛집 추천해줘',
+      today: '2026-08-12'
+    }, { restApiKey: 'server-only-key', fetcher });
+
+    expect(result.placeSource).toBe('kakao-local');
+    expect(result.placeQuery?.detectedLocation).toContain('성수');
+    expect(result.bubbleText).toContain('🎯 우리 취향 저격 추천');
+    expect(result.bubbleText).toContain('성수');
+  });
+
+  it('plain "맛집 추천" stays generic and does NOT trigger the taste-aware block', async () => {
+    const fetcher = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        documents: [
+          { place_name: '강남 식당', road_address_name: '서울 강남구 테헤란로 1', distance: '60', place_url: 'https://place.map.kakao.com/8', category_name: '음식점 > 한식', x: '127.02', y: '37.49' }
+        ]
+      })
+    });
+
+    const moyo = {
+      ...createMoyo('room-1', '2026-08-01'),
+      placeMemories: [{ id: 'v1', name: '어니언', area: '성수', category: '카페', date: '2026-08-01' }]
+    };
+
+    const result = await talkToMoyoWithRecommendations(moyo, {
+      roomId: 'room-1',
+      userText: '모요야 강남 맛집 추천해줘',
+      today: '2026-08-12'
+    }, { restApiKey: 'server-only-key', fetcher });
+
+    expect(result.bubbleText).not.toContain('🎯 우리 취향 저격 추천');
+  });
+
   it('does not call Kakao Local for non-place chats', async () => {
     const fetcher = vi.fn();
 
