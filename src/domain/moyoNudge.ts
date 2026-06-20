@@ -152,10 +152,11 @@ function collectCandidates(input: {
     candidates.push({ type: 'care', score: 60, line: careStat.line });
   }
 
-  // 💌 관계 케어: 마지막으로 함께 다녀온 지 오래되면(첫 호출 때만) 슬쩍 모임을 제안한다.
+  // 💌 관계 케어: 마지막 공동 방문이 오래됐고, 첫 호출이며, 최근 14일 안에 같은 제안을 안 했을 때만.
   const reunionLine = reunionLineFor(moyo, today);
-  if (reunionLine && isFirstCallToday) {
-    candidates.push({ type: 'ambient', score: 35, line: reunionLine });
+  const reunionOnCooldown = daysBetween(previous.lastNudgeDates.reunion ?? '0000-00-00', today) < 14;
+  if (reunionLine && isFirstCallToday && !reunionOnCooldown) {
+    candidates.push({ type: 'reunion', score: 35, line: reunionLine });
   }
 
   if (isFirstCallToday) {
@@ -223,5 +224,6 @@ function firedToday(state: MoyoNudgeState, type: MoyoNudgeType, today: string): 
 }
 
 function isDailyCapped(type: MoyoNudgeType): boolean {
-  return type === 'birthday' || type === 'anniversary' || type === 'evolution';
+  // reunion은 발동 날짜를 기록해야 14일 쿨다운 판정이 가능하므로 포함(실제 게이트는 14일).
+  return type === 'birthday' || type === 'anniversary' || type === 'evolution' || type === 'reunion';
 }

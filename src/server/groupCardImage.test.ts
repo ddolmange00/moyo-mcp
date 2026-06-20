@@ -37,6 +37,14 @@ describe('createGroupCardSvg', () => {
     expect(/\p{Extended_Pictographic}/u.test(svg)).toBe(false);
   });
 
+  it('sanitizes an untrusted code so malformed input cannot break the SVG', () => {
+    const malicious = createGroupCardSvg({ code: '<KQF', typeName: '우리 단톡방', blurb: '', topAreas: [], categoryMix: [], tasteTags: [] });
+    // '<'는 코드에서 제거되고 유효 축 글자만 남아 SVG가 깨지지 않는다.
+    expect(malicious).not.toContain('><KQF');
+    expect(malicious).toContain('<svg');
+    expect(malicious).toContain('KQF'); // 유효 글자는 보존
+  });
+
   it('survives empty data without throwing', () => {
     const empty = createGroupCardSvg({ code: '----', typeName: '우리 단톡방', blurb: '', topAreas: [], categoryMix: [], tasteTags: [] });
     expect(empty).toContain('<svg');

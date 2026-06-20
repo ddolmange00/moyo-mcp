@@ -9,6 +9,9 @@ const showCues = ['위시리스트', '위시보여', '가고싶은곳', '가보�
 
 const fillerWords = ['우리', '다음에', '다음엔', '담에', '나중에', '언젠가', '저기', '거기', '그', '좀', '한번', '꼭', '진짜', '제일', '같이', '다같이', '여기'];
 
+/** 구체 장소를 못 뽑았을 때의 자리표시 이름. 호출 측은 이걸 보고 직전 추천을 참조하거나 되묻는다. */
+export const WISHLIST_PLACEHOLDER = '가고 싶은 곳';
+
 /** "다음에 성수 어니언 가보고 싶어"류의 위시리스트 추가 의도. 능동 액션이 핵심. */
 export function detectAddWishlistText(compactText: string): boolean {
   // 추천 요청("가고싶은데 추천")은 위시 추가가 아니다.
@@ -46,7 +49,7 @@ export function parseWishlistPlace(userText: string, today: string, addedBy?: st
     .filter((t) => t.length > 0 && !fillerWords.includes(t));
   const name = tokens.join(' ').trim();
   const area = areaAliases.find((alias) => name.includes(alias));
-  const resolvedName = name || area || '가고 싶은 곳';
+  const resolvedName = name || area || WISHLIST_PLACEHOLDER;
 
   return {
     id: `wish-${resolvedName.replace(/\s/g, '')}-${today}`,

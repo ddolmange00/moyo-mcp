@@ -62,6 +62,23 @@ describe('wishlist storage + format', () => {
 });
 
 describe('wishlist routing through talkToMoyo', () => {
+  it('asks for the place instead of storing junk when no place is given', () => {
+    const res = talkToMoyo(createMoyo('r', today), { roomId: 'r', userText: '모요야 여기 위시리스트에 담아둬', today });
+    expect(res.intent).toBe('add_wishlist');
+    expect(res.updatedMoyo.wishlist ?? []).toHaveLength(0); // 쓰레기 저장 안 함
+    expect(res.bubbleText).toContain('어디를 담을까요');
+  });
+
+  it('stores the previous recommended card when user says "여기 담아둬"', () => {
+    const res = talkToMoyo(createMoyo('r', today), {
+      roomId: 'r', userText: '모요야 여기 위시리스트에 담아둬', today,
+      previousCards: [{ title: '성수 어니언', subtitle: '서울 성동구', meta: '음식점 > 카페' }],
+      previousPlaceQuery: { detectedLocation: '성수' }
+    });
+    expect(res.intent).toBe('add_wishlist');
+    expect(res.updatedMoyo.wishlist?.[0].name).toBe('성수 어니언');
+  });
+
   it('routes add then show end-to-end', () => {
     const room = 'room-1';
     const added = talkToMoyo(createMoyo(room, today), { roomId: room, userText: '모요야 다음에 성수 어니언 가보고 싶어', today, sender: '민수' });
