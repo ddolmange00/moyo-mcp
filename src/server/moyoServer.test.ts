@@ -353,7 +353,11 @@ describe('MOYO HTTP and MCP server', () => {
     expect(talk.description).toContain('추억');
     expect(talk.description).toContain('그룹 취향');
     expect(talk.description).toContain('추억 지도');
-    expect(talk.description).toContain('모요야 강남이랑 홍대 중간 맛집 추천해줘');
+    // 재포지셔닝: 단톡방 집단 기억·정체성 엔진 + 신규 기능(결산·위시리스트)이 드러난다.
+    expect(talk.description).toContain('정체성');
+    expect(talk.description).toContain('결산');
+    expect(talk.description).toContain('위시리스트');
+    expect(talk.description).toContain('모요야 우리가 좋아할 만한 맛집 추천해줘');
   });
 
   it('persists MOYO growth across separate MCP calls via the injected store', async () => {

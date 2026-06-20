@@ -8,6 +8,14 @@ export interface GroupCardInput {
   topAreas: Array<{ area: string; count: number }>;
   categoryMix: Array<{ label: string; pct: number }>;
   tasteTags: string[];
+  /** 우리 방 한 줄 정의(결산 헤드라인 부제). 있으면 blurb 대신 표시. */
+  oneLiner?: string;
+  /** 결산 통계: 함께 다녀온 곳 수. */
+  visitCount?: number;
+  /** 결산 통계: 취향/방문에 등장한 멤버 수. */
+  memberCount?: number;
+  /** 결산 통계: 기록 기간 라벨(예: "6.1 ~ 6.21"). */
+  periodLabel?: string;
 }
 
 // 4축의 양극(왼쪽/오른쪽 글자 + 한글 라벨). code의 각 자리와 대조해 선택된 쪽을 강조한다.
@@ -27,7 +35,22 @@ const SUB = '#8a9683';
 export function createGroupCardSvg(input: GroupCardInput): string {
   const code = (input.code || '----').slice(0, 4).padEnd(4, '-');
   const typeName = input.typeName || '우리 단톡방';
-  const blurbLines = wrapText(input.blurb || '', 26).slice(0, 2);
+  // 한 줄 정의가 있으면 헤드라인 부제로(없으면 기존 blurb).
+  const subtitleText = input.oneLiner || input.blurb || '';
+  const blurbLines = wrapText(subtitleText, 28).slice(0, 2);
+
+  // 결산 통계 strip("함께 N곳 · N명 · 기간").
+  const statParts: string[] = [];
+  if (input.visitCount && input.visitCount > 0) {
+    statParts.push(`함께 ${input.visitCount}곳`);
+  }
+  if (input.memberCount && input.memberCount > 0) {
+    statParts.push(`멤버 ${input.memberCount}명`);
+  }
+  if (input.periodLabel) {
+    statParts.push(input.periodLabel);
+  }
+  const statLine = statParts.join('  ·  ');
 
   // ── 4축 슬라이더 ──
   const axisTop = 250;
@@ -106,7 +129,10 @@ export function createGroupCardSvg(input: GroupCardInput): string {
   <!-- 취향 -->
   ${chipsSection}
 
-  <text x="660" y="820" text-anchor="end" font-family="Arial, sans-serif" font-size="16" fill="#b9c0ad">MOYO · 등록된 방문·취향 기반</text>
+  <!-- 결산 통계 strip -->
+  ${statLine ? `<text x="60" y="820" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="${SUB}">${escapeSvg(statLine)}</text>` : ''}
+
+  <text x="660" y="820" text-anchor="end" font-family="Arial, sans-serif" font-size="16" fill="#b9c0ad">MOYO · 단톡방 결산</text>
 </svg>`;
 }
 

@@ -106,4 +106,24 @@ describe('mute command routing', () => {
     const result = talkToMoyo(createMoyo('r', '2026-08-01'), { roomId: 'r', userText: '모요야 성수 조용한 카페 추천해줘', today });
     expect(result.intent).toBe('place_recommendation');
   });
+
+  it('suggests a reunion when the group has not visited anywhere in 3+ weeks', () => {
+    const moyo: Moyo = {
+      ...freshMoyo(),
+      placeMemories: [{ id: 'v1', name: '어니언', area: '성수', category: '카페', date: '2026-07-01' }]
+    };
+    // today=2026-08-12 → 마지막 방문(7/1)에서 42일 경과 → 관계 케어 제안.
+    const result = selectMoyoNudge(moyo, today);
+    expect(result.line).toContain('함께 다녀온 지');
+    expect(result.line).toContain('성수');
+  });
+
+  it('does NOT nudge a reunion when a visit is recent', () => {
+    const moyo: Moyo = {
+      ...freshMoyo(),
+      placeMemories: [{ id: 'v1', name: '어니언', area: '성수', category: '카페', date: '2026-08-10' }]
+    };
+    const result = selectMoyoNudge(moyo, today);
+    expect(result.line ?? '').not.toContain('함께 다녀온 지');
+  });
 });

@@ -17,6 +17,7 @@ import { withCategoryEmoji } from '../domain/categoryEmoji.js';
 import { detectNudgeMuteIntent } from '../domain/moyoNudge.js';
 import { buildMemoryReferenceLine, findRelatedVisits } from '../domain/moyoMemory.js';
 import { analyzeGroupProfile, detectTasteAwarePlaceText, type GroupProfile } from '../domain/moyoGroupProfile.js';
+import { findWishlistForArea } from '../domain/moyoWishlist.js';
 
 export interface EnhancedMoyoChatResult extends Omit<MoyoChatResult, 'cards'> {
   cards?: MoyoPlaceRecommendationResult['cards'];
@@ -89,6 +90,14 @@ export async function talkToMoyoWithRecommendations(
     ? formatTasteAwareBlock(tasteProfile)
     : null;
   const withTaste = (text: string): string => (tasteBlock ? `${tasteBlock}\n\n${text}` : text);
+  // 📌 위시리스트 반영: 추천 지역에 "다음에 가보고 싶다"고 담아둔 곳이 있으면 먼저 챙긴다.
+  const wishlistHits = recommendation.source !== 'needs-clarification'
+    ? findWishlistForArea(moyo, recommendation.query.detectedLocation)
+    : [];
+  const wishlistLine = wishlistHits.length > 0
+    ? `📌 위시리스트 알림\n전에 "${wishlistHits.slice(0, 2).map((w) => w.name).join(', ')}" 가보고 싶다고 담아뒀어요 — 오늘 그 동네니까 1순위로 고려해보세요!`
+    : null;
+  const withWishlist = (text: string): string => (wishlistLine ? `${text}\n\n${wishlistLine}` : text);
   const groupPreferences = moyo.memberPreferences ?? [];
   // 이미 cuisine/테마로 묶인 결과(groupLabel 보유)엔 그룹취향 블록을 덧붙이지 않는다(장황·노이즈 방지).
   // 멤버 취향은 평면 카테고리(예: 강남 카페)에서 후보를 차별화할 때 가장 유용하다.
@@ -101,7 +110,7 @@ export async function talkToMoyoWithRecommendations(
   if (!useGroupRanking) {
     return {
       ...result,
-      bubbleText: withTaste(withMemoryReference(formatRecommendationBubble(recommendation))),
+      bubbleText: withWishlist(withTaste(withMemoryReference(formatRecommendationBubble(recommendation)))),
       cards: recommendation.cards,
       placeSource: recommendation.source,
       placeQuery: recommendation.query,
@@ -112,7 +121,7 @@ export async function talkToMoyoWithRecommendations(
   const ranked = rankCardsForGroup(recommendation.cards, groupPreferences);
   return {
     ...result,
-    bubbleText: `${withTaste(withMemoryReference(formatRecommendationBubble({ ...recommendation, cards: ranked.cards })))}\n\n${formatGroupTasteBlock(ranked, groupPreferences)}`,
+    bubbleText: `${withWishlist(withTaste(withMemoryReference(formatRecommendationBubble({ ...recommendation, cards: ranked.cards }))))}\n\n${formatGroupTasteBlock(ranked, groupPreferences)}`,
     cards: ranked.cards,
     placeSource: recommendation.source,
     placeQuery: recommendation.query,
