@@ -71,6 +71,16 @@ describe('intent detection', () => {
   it('does NOT treat a bare "밥 먹었어" (no place signal) as a visit report', () => {
     expect(detectRememberVisitText('밥먹었어')).toBe(false);
   });
+
+  it('rolls a "12월 31일 갔었어" reported in January back to the previous year (no future visits)', () => {
+    const visit = parsePlaceVisit('모요야 우리 12월 31일에 성수 어니언 갔었어', '2026-01-05');
+    expect(visit.date).toBe('2025-12-31');
+  });
+
+  it('ignores an impossible date (2월 30일) and falls back to today', () => {
+    const visit = parsePlaceVisit('모요야 우리 2월 30일에 강남 갔었어', '2026-06-21');
+    expect(visit.date).toBe('2026-06-21');
+  });
 });
 
 describe('memory-aware recommendation', () => {

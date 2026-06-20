@@ -134,11 +134,23 @@ export function summarizeMemoryMap(moyo: Moyo): string {
 
 function extractVisitDate(text: string, today: string): string {
   const monthDay = text.match(/(\d{1,2})월\s*(\d{1,2})일/u);
-  if (monthDay) {
-    const year = today.slice(0, 4);
-    const month = monthDay[1].padStart(2, '0');
-    const day = monthDay[2].padStart(2, '0');
-    return `${year}-${month}-${day}`;
+  if (!monthDay) {
+    return today;
   }
-  return today;
+  const month = Number(monthDay[1]);
+  const day = Number(monthDay[2]);
+  // 존재하지 않는 날짜(2월 30일 등)는 무시하고 오늘로.
+  const probe = new Date(Date.UTC(Number(today.slice(0, 4)), month - 1, day));
+  if (probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
+    return today;
+  }
+  const mm = String(month).padStart(2, '0');
+  const dd = String(day).padStart(2, '0');
+  let year = Number(today.slice(0, 4));
+  let candidate = `${year}-${mm}-${dd}`;
+  // 과거 방문 보고인데 올해 날짜가 미래면 전년으로 보정(예: 1월에 "12월 31일 갔었어").
+  if (candidate > today) {
+    candidate = `${year - 1}-${mm}-${dd}`;
+  }
+  return candidate;
 }

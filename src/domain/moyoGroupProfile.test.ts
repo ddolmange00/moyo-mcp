@@ -62,6 +62,16 @@ describe('analyzeGroupProfile', () => {
     expect(profile.period).toBeNull();
   });
 
+  it('방문 0건·취향만 있는 방은 단골/탐험을 단정하지 않고 "취향파"로 미리보기한다', () => {
+    const moyo = moyoWith([], [{ member: '지현', tags: ['조용한 카페'] }]);
+    const profile = analyzeGroupProfile(moyo);
+    expect(profile.visitCount).toBe(0);
+    expect(profile.typeName).toContain('취향파');
+    expect(profile.typeName).not.toContain('단골형');
+    expect(profile.code[0]).toBe('-'); // 탐험/단골 축은 미확정
+    expect(profile.blurb).toContain('미리보기');
+  });
+
   it('공통 취향을 가진 멤버 짝을 케미로 도출한다', () => {
     const moyo = moyoWith([], [
       { member: '지현', tags: ['조용한 카페', '디저트'] },

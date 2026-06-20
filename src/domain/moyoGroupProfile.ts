@@ -128,17 +128,20 @@ export function analyzeGroupProfile(moyo: Moyo): GroupProfile {
   const cafeCount = buckets.get('카페') ?? 0;
   const tasteText = preferences.flatMap((pref) => pref.tags).join(' ');
 
-  // 탐험(E) vs 단골(R): 지역이 다양하면 탐험, 같은 동네 반복이면 단골.
-  const axisER = distinctAreas >= 3 && distinctAreas >= visits.length * 0.6 ? 'E' : 'R';
-  // 미식(G) vs 카페(K): 어느 쪽 방문이 많은가.
-  const axisGK = cafeCount > foodCount ? 'K' : 'G';
+  const hasVisits = visits.length > 0;
+  // 탐험(E) vs 단골(R): 지역이 다양하면 탐험, 같은 동네 반복이면 단골. 방문 없으면 단정하지 않음('-').
+  const axisER = !hasVisits ? '-' : (distinctAreas >= 3 && distinctAreas >= visits.length * 0.6 ? 'E' : 'R');
+  // 미식(G) vs 카페(K): 방문이 있으면 방문 분포로, 없으면 등록된 취향 텍스트로만 제한 추론.
+  const axisGK = hasVisits
+    ? (cafeCount > foodCount ? 'K' : 'G')
+    : (/카페|커피|디저트|빵|브런치/.test(tasteText) ? 'K' : (/고기|미식|맛집|한식|중식|일식|양식|회식|술/.test(tasteText) ? 'G' : '-'));
   // 조용(Q) vs 왁자(N): 취향에 조용/작업/디저트류면 조용, 단체/회식이면 왁자.
   const axisQN = /단체|여럿|회식|모임/.test(tasteText) ? 'N' : 'Q';
   // 계획(P) vs 즉흥(F): 약속 잡기 데이터가 있으면 계획파.
   const axisPF = hasAvailability ? 'P' : 'F';
   const code = `${axisER}${axisGK}${axisQN}${axisPF}`;
 
-  const { typeName, typeEmoji, blurb } = nameType(axisER, axisGK, axisQN, axisPF, topAreas[0]?.area);
+  const { typeName, typeEmoji, blurb } = nameType(axisER, axisGK, axisQN, axisPF, topAreas[0]?.area, hasVisits);
 
   // 근거
   const evidence: string[] = [];
@@ -163,7 +166,7 @@ export function analyzeGroupProfile(moyo: Moyo): GroupProfile {
     ...visits.flatMap((v) => v.members ?? [])
   ].filter(Boolean)).size;
   const chemistry = computeChemistry(preferences);
-  const oneLiner = buildOneLiner(axisER, axisGK, axisQN, topAreas[0]?.area, tasteTags);
+  const oneLiner = buildOneLiner(axisER, axisGK, axisQN, topAreas[0]?.area, tasteTags, hasVisits);
 
   return {
     visitCount: visits.length, topAreas, categoryMix, tasteTags, code, typeName, typeEmoji, blurb, evidence,
@@ -171,22 +174,29 @@ export function analyzeGroupProfile(moyo: Moyo): GroupProfile {
   };
 }
 
-/** 우리 방 한 줄 정의 — 짧고 자랑하고 싶은 카피. */
-function buildOneLiner(er: string, gk: string, qn: string, topArea: string | undefined, tasteTags: string[]): string {
-  const place = topArea ? `${topArea}만 파는` : '';
+/** 우리 방 한 줄 정의 — 짧고 자랑하고 싶은 카피. 방문 데이터가 없으면 단정(단골/탐험)하지 않는다. */
+function buildOneLiner(er: string, gk: string, qn: string, topArea: string | undefined, tasteTags: string[], hasVisits: boolean): string {
   const vibe = qn === 'Q' ? '조용한' : '왁자한';
-  const what = gk === 'K' ? '카페 덕후들' : '미식 원정대';
-  const mover = er === 'E' ? '새 동네 탐험하는' : place || '단골만 가는';
+  const what = gk === 'K' ? '카페 덕후들' : gk === 'G' ? '미식 원정대' : '취향러들';
+  const mover = !hasVisits ? '' : (er === 'E' ? '새 동네 탐험하는' : topArea ? `${topArea}만 파는` : '단골만 가는');
   const taste = tasteTags[0] ? ` (${tasteTags[0]} 진심)` : '';
   return `${mover} ${vibe} ${what}${taste}`.replace(/\s+/g, ' ').trim();
 }
 
-function nameType(er: string, gk: string, qn: string, pf: string, topArea?: string): { typeName: string; typeEmoji: string; blurb: string } {
-  const base = gk === 'K' ? '카페러버' : '미식가';
-  const emoji = gk === 'K' ? '☕' : '🍚';
-  const mover = er === 'E' ? '탐험형' : '단골형';
+function nameType(er: string, gk: string, qn: string, pf: string, topArea: string | undefined, hasVisits: boolean): { typeName: string; typeEmoji: string; blurb: string } {
+  const base = gk === 'K' ? '카페러버' : gk === 'G' ? '미식가' : '취향러';
+  const emoji = gk === 'K' ? '☕' : gk === 'G' ? '🍚' : '✨';
   const vibe = qn === 'Q' ? '조용히 즐기는' : '왁자하게 모이는';
   const plan = pf === 'P' ? '계획파' : '즉흥파';
+  // 방문 데이터가 없으면 단골/탐험을 단정하지 않고 취향 기준으로만 명명.
+  if (!hasVisits) {
+    return {
+      typeName: `취향파 ${base}`,
+      typeEmoji: emoji,
+      blurb: `${vibe} ${plan} — 아직 방문 기록이 없어 등록된 취향만으로 본 미리보기예요.`
+    };
+  }
+  const mover = er === 'E' ? '탐험형' : '단골형';
   const area = topArea ? `${topArea} ` : '';
   const typeName = `${area}${mover} ${base}`;
   const blurb = `${vibe} ${plan} — ${er === 'E' ? '새로운 동네를 자주 도는' : '익숙한 동네에 정착한'} 단톡방이에요.`;

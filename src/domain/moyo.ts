@@ -36,7 +36,8 @@ import {
   detectShowWishlistText,
   formatWishlistAdded,
   parseWishlistPlace,
-  summarizeWishlist
+  summarizeWishlist,
+  WISHLIST_PLACEHOLDER
 } from './moyoWishlist.js';
 
 export type MoyoStage = '새싹 모요' | '뽀송 모요' | '꽃송 모요';
@@ -151,7 +152,7 @@ export interface Moyo {
   wishlist?: WishlistPlace[];
 }
 
-export type MoyoNudgeType = 'birthday' | 'anniversary' | 'evolution' | 'care' | 'ambient';
+export type MoyoNudgeType = 'birthday' | 'anniversary' | 'evolution' | 'care' | 'ambient' | 'reunion';
 
 export interface MoyoNudgeState {
   /** 하루 1회 캡 대상 타입의 마지막 발동 날짜(YYYY-MM-DD). */
@@ -479,7 +480,12 @@ export function talkToMoyo(moyo: Moyo, input: MoyoChatInput): MoyoChatResult {
   }
 
   // LLM 의도파서가 분류했으면 그걸 1차로, 없으면 키워드 규칙으로 폴백.
-  const intent = input.resolvedIntent ?? detectChatIntent(cleanText);
+  let intent = input.resolvedIntent ?? detectChatIntent(cleanText);
+  // 가드: LLM이 add_wishlist로 분류했어도 "추천 요청"류면(결정론 검출기가 거부) 위시 저장 대신 키워드 라우팅.
+  // (예: "강남 맛집 추천해줘"가 위시리스트에 통째로 저장되는 것을 방지)
+  if (intent === 'add_wishlist' && !detectAddWishlistText(cleanText.replace(/\s/gu, ''))) {
+    intent = detectChatIntent(cleanText);
+  }
 
   if (intent === 'status') {
     return buildChatResult(startedExperience, withChatExperience, 'status', statusBubble(withChatExperience));
@@ -633,7 +639,31 @@ export function talkToMoyo(moyo: Moyo, input: MoyoChatInput): MoyoChatResult {
   }
 
   if (intent === 'add_wishlist') {
-    const place = parseWishlistPlace(cleanText, input.today, input.sender);
+    const parsed = parseWishlistPlace(cleanText, input.today, input.sender);
+    const cards = input.previousCards ?? [];
+    const refersPrevious = /여기|방금|거기|위에|그곳|이곳|\d+\s*번/u.test(cleanText);
+    let place = parsed;
+    if (parsed.name === WISHLIST_PLACEHOLDER) {
+      // 구체 장소를 못 뽑았는데 직전 추천을 가리키면 그 카드를 담는다(confirm_place와 동일 방식).
+      if (cards.length > 0 && refersPrevious) {
+        const chosen = cards[chosenCardIndex(cleanText, cards.length)];
+        place = {
+          id: `wish-${chosen.title.replace(/\s/gu, '')}-${input.today}`,
+          name: chosen.title,
+          area: input.previousPlaceQuery?.detectedLocation,
+          addedBy: input.sender,
+          date: input.today
+        };
+      } else {
+        // 장소도 없고 직전 추천도 못 가리키면 저장하지 말고 되묻는다(쓰레기 저장 방지).
+        return buildChatResult(
+          startedExperience,
+          withChatExperience,
+          'add_wishlist',
+          moyoBubble('어디를 담을까요? "다음에 성수 어니언 카페 가보고 싶어"처럼 장소를 알려주거나, 추천 받은 뒤 "여기 위시리스트에 담아둬"라고 해주세요.')
+        );
+      }
+    }
     const updatedMoyo = gainExperience(addWishlistPlace(withChatExperience, place), 'event');
     return buildChatResult(startedExperience, updatedMoyo, 'add_wishlist', moyoBubble(formatWishlistAdded(place)));
   }

@@ -78,9 +78,15 @@ export function createMoyoHttpApp(options: MoyoHttpAppOptions) {
 
   // 카드 SVG를 PNG로 구워 응답한다(호스트가 SVG <img>를 막아 빈 박스로 뜨는 걸 우회).
   const sendCardPng = (res: Parameters<Parameters<typeof app.get>[1]>[1], svg: string, maxAge: number): void => {
-    res.setHeader('Content-Type', 'image/png');
-    res.setHeader('Cache-Control', `public, max-age=${maxAge}`);
-    res.status(200).send(svgToPng(svg, 720));
+    try {
+      const png = svgToPng(svg, 720);
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Cache-Control', `public, max-age=${maxAge}`);
+      res.status(200).send(png);
+    } catch {
+      // 잘못된 파라미터로 SVG/래스터라이즈가 깨져도 500 대신 400으로 깔끔히 응답.
+      res.status(400).json({ error: 'invalid card parameters' });
+    }
   };
 
   app.get('/api/place-map', (req, res) => {

@@ -33,7 +33,8 @@ const SUB = '#8a9683';
 
 /** 단톡방 결산/ MBTI를 한 장으로 보여주는 Wrapped 스타일 공유 카드 SVG. 이모지 없이 벡터로 그려 호스트 래스터라이저에서도 안전하게 렌더된다. */
 export function createGroupCardSvg(input: GroupCardInput): string {
-  const code = (input.code || '----').slice(0, 4).padEnd(4, '-');
+  // code는 4축 글자만 허용(신뢰불가 입력으로 SVG가 깨지지 않게). 나머지는 '-'.
+  const code = (input.code || '').toUpperCase().replace(/[^ERGKQNPF]/gu, '').slice(0, 4).padEnd(4, '-');
   const typeName = input.typeName || '우리 단톡방';
   // 한 줄 정의가 있으면 헤드라인 부제로(없으면 기존 blurb).
   const subtitleText = input.oneLiner || input.blurb || '';

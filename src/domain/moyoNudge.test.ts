@@ -126,4 +126,17 @@ describe('mute command routing', () => {
     const result = selectMoyoNudge(moyo, today);
     expect(result.line ?? '').not.toContain('함께 다녀온 지');
   });
+
+  it('does not repeat the reunion nudge within the 14-day cooldown', () => {
+    const moyo: Moyo = {
+      ...freshMoyo(),
+      placeMemories: [{ id: 'v1', name: '어니언', area: '성수', category: '카페', date: '2026-07-01' }]
+    };
+    // 1일차: 발동 + 쿨다운 날짜 기록.
+    const day1 = selectMoyoNudge(moyo, '2026-08-12');
+    expect(day1.line).toContain('함께 다녀온 지');
+    // 3일 뒤(쿨다운 내) 첫 호출: 재발동 안 함.
+    const day2 = selectMoyoNudge(day1.moyo, '2026-08-15');
+    expect(day2.line ?? '').not.toContain('함께 다녀온 지');
+  });
 });
