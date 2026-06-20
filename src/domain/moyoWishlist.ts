@@ -7,7 +7,8 @@ const recommendCues = ['추천', '찾아', '골라', '어디갈까', '어디가�
 // "우리 위시리스트 뭐 있어" 조회 단서.
 const showCues = ['위시리스트', '위시보여', '가고싶은곳', '가보고싶은곳', '다음에갈곳', '다음에갈데', '버킷리스트', '찜한곳', '찜목록', '담아둔곳'];
 
-const fillerWords = ['우리', '다음에', '다음엔', '담에', '나중에', '언젠가', '저기', '거기', '그', '좀', '한번', '꼭', '진짜', '제일', '같이', '다같이', '여기'];
+// 직전 추천을 가리키는 표현은 장소명이 아니므로 걸러서 placeholder가 되게 한다(호출 측이 직전 카드를 해석).
+const fillerWords = ['우리', '다음에', '다음엔', '담에', '나중에', '언젠가', '저기', '거기', '그', '좀', '한번', '꼭', '진짜', '제일', '같이', '다같이', '여기', '방금', '방금거', '거', '위에', '그곳', '이곳', '그거', '이거'];
 
 /** 구체 장소를 못 뽑았을 때의 자리표시 이름. 호출 측은 이걸 보고 직전 추천을 참조하거나 되묻는다. */
 export const WISHLIST_PLACEHOLDER = '가고 싶은 곳';
@@ -46,7 +47,8 @@ export function parseWishlistPlace(userText: string, today: string, addedBy?: st
   const tokens = core
     .split(/\s+/u)
     .map((t) => t.trim())
-    .filter((t) => t.length > 0 && !fillerWords.includes(t));
+    // 숫자/번호 참조("2번", "3")와 직전 추천 지시어는 장소명에서 제외.
+    .filter((t) => t.length > 0 && !fillerWords.includes(t) && !/^\d+번?$/u.test(t));
   const name = tokens.join(' ').trim();
   const area = areaAliases.find((alias) => name.includes(alias));
   const resolvedName = name || area || WISHLIST_PLACEHOLDER;

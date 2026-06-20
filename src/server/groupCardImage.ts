@@ -33,8 +33,8 @@ const SUB = '#8a9683';
 
 /** 단톡방 결산/ MBTI를 한 장으로 보여주는 Wrapped 스타일 공유 카드 SVG. 이모지 없이 벡터로 그려 호스트 래스터라이저에서도 안전하게 렌더된다. */
 export function createGroupCardSvg(input: GroupCardInput): string {
-  // code는 4축 글자만 허용(신뢰불가 입력으로 SVG가 깨지지 않게). 나머지는 '-'.
-  const code = (input.code || '').toUpperCase().replace(/[^ERGKQNPF]/gu, '').slice(0, 4).padEnd(4, '-');
+  // code는 4축 글자(+미확정 '-')만 허용(신뢰불가 입력으로 SVG가 깨지지 않게). '-'는 자리 유지.
+  const code = (input.code || '').toUpperCase().replace(/[^ERGKQNPF-]/gu, '').slice(0, 4).padEnd(4, '-');
   const typeName = input.typeName || '우리 단톡방';
   // 한 줄 정의가 있으면 헤드라인 부제로(없으면 기존 blurb).
   const subtitleText = input.oneLiner || input.blurb || '';
@@ -62,14 +62,18 @@ export function createGroupCardSvg(input: GroupCardInput): string {
     const y = axisTop + i * axisGap;
     const chosen = code[i];
     const leftOn = chosen === axis.left.k;
-    const knobX = leftOn ? trackX + 24 : trackX + trackW - 24;
+    const rightOn = chosen === axis.right.k;
+    const undetermined = !leftOn && !rightOn; // '-' 또는 매칭 없음 → 미확정(가운데·회색·'?')
+    const knobX = undetermined ? trackX + trackW / 2 : (leftOn ? trackX + 24 : trackX + trackW - 24);
+    const knobFill = undetermined ? '#c4ccba' : ACCENT;
+    const knobLabel = undetermined ? '?' : chosen;
     const leftColor = leftOn ? INK : '#c4ccba';
-    const rightColor = leftOn ? '#c4ccba' : INK;
+    const rightColor = rightOn ? INK : '#c4ccba';
     return `
     <text x="${trackX - 22}" y="${y + 7}" text-anchor="end" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="${leftColor}">${axis.left.k} ${axis.left.t}</text>
     <rect x="${trackX}" y="${y - 11}" width="${trackW}" height="22" rx="11" fill="${TRACK}"/>
-    <circle cx="${knobX}" cy="${y}" r="17" fill="${ACCENT}"/>
-    <text x="${knobX}" y="${y + 6}" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff">${chosen}</text>
+    <circle cx="${knobX}" cy="${y}" r="17" fill="${knobFill}"/>
+    <text x="${knobX}" y="${y + 6}" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#ffffff">${knobLabel}</text>
     <text x="${trackX + trackW + 22}" y="${y + 7}" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="${rightColor}">${axis.right.k} ${axis.right.t}</text>`;
   }).join('');
 

@@ -69,14 +69,21 @@ describe('wishlist routing through talkToMoyo', () => {
     expect(res.bubbleText).toContain('어디를 담을까요');
   });
 
-  it('stores the previous recommended card when user says "여기 담아둬"', () => {
+  it.each([
+    ['모요야 여기 위시리스트에 담아둬', '성수 어니언'],
+    ['모요야 방금 거 위시리스트에 담아둬', '성수 어니언'],
+    ['모요야 2번 위시리스트에 담아둬', '대림창고']
+  ])('resolves the referenced previous card for "%s"', (userText, expected) => {
     const res = talkToMoyo(createMoyo('r', today), {
-      roomId: 'r', userText: '모요야 여기 위시리스트에 담아둬', today,
-      previousCards: [{ title: '성수 어니언', subtitle: '서울 성동구', meta: '음식점 > 카페' }],
+      roomId: 'r', userText, today,
+      previousCards: [
+        { title: '성수 어니언', subtitle: '서울 성동구', meta: '음식점 > 카페' },
+        { title: '대림창고', subtitle: '서울 성동구', meta: '카페' }
+      ],
       previousPlaceQuery: { detectedLocation: '성수' }
     });
     expect(res.intent).toBe('add_wishlist');
-    expect(res.updatedMoyo.wishlist?.[0].name).toBe('성수 어니언');
+    expect(res.updatedMoyo.wishlist?.[0].name).toBe(expected);
   });
 
   it('routes add then show end-to-end', () => {

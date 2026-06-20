@@ -45,6 +45,12 @@ describe('createGroupCardSvg', () => {
     expect(malicious).toContain('KQF'); // 유효 글자는 보존
   });
 
+  it('renders an undetermined axis (code "-") neutrally with a "?" knob, not a false selection', () => {
+    const card = createGroupCardSvg({ code: '-KQF', typeName: '취향파 카페러버', blurb: '', topAreas: [], categoryMix: [], tasteTags: ['조용한 곳'] });
+    expect(card).toContain('-KQF'); // '-'가 자리 유지되어 축이 밀리지 않음
+    expect(card).toContain('>?</text>'); // 미확정 축은 '?' 노브
+  });
+
   it('survives empty data without throwing', () => {
     const empty = createGroupCardSvg({ code: '----', typeName: '우리 단톡방', blurb: '', topAreas: [], categoryMix: [], tasteTags: [] });
     expect(empty).toContain('<svg');
