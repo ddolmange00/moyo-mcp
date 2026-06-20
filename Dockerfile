@@ -14,6 +14,9 @@ COPY tsconfig.json ./
 COPY src ./src
 COPY moyo-playmcp-icon.png ./
 
+# 카드 PNG 래스터라이즈용 한글 폰트(나눔고딕). slim 컨테이너엔 CJK 폰트가 없어 번들 필수.
+COPY assets ./assets
+
 # KC는 환경변수 주입 UI가 없으므로, 빌드 설정(kc.env)을 .env로 심어 런타임에 로드한다.
 # (kc.env에는 카카오 장소키·Redis URL·공개 베이스URL이 들어 있어 비공개 저장소 전제다.)
 COPY kc.env ./.env

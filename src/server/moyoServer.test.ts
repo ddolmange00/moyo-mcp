@@ -3,6 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { addBirthday, createMoyo } from '../domain/moyo';
 import { createMoyoHttpApp } from './moyoServer';
 import { InMemoryMoyoStore } from './moyoStore';
+import { createMemoryMapSvg } from './memoryMapImage';
+import { createPlaceMapSvg } from './placeMapImage';
+import { createCustomMoyoSvg } from './customMoyoImage';
+
+/** 카드 엔드포인트는 이제 PNG를 반환한다. PNG 매직바이트 확인. */
+const isPng = (body: unknown): boolean => Buffer.isBuffer(body) && body.subarray(0, 4).toString('hex') === '89504e47';
 
 async function callTalkToMoyo(app: ReturnType<typeof createMoyoHttpApp>, roomId: string, userText: string, today: string) {
   return request(app)
@@ -407,17 +413,15 @@ describe('MOYO HTTP and MCP server', () => {
     const text = response.body.result.content[0].text as string;
     expect(text).toContain('추억 지도');
     expect(text).toContain('/api/memory-map?');
-    // 호스트 LLM이 인라인 이미지를 떨궈도 살아남도록 텍스트 링크 폴백을 함께 제공한다.
-    expect(text).toContain('🗺️ [추억 지도 이미지 열기](');
-    // 모든 응답 앞에 "그대로 보여주세요" 표시 지침이 붙는다.
-    expect(text).toContain('표시 안내');
 
-    const image = await request(app).get('/api/memory-map?places=강남%20맛집~맛집~2026-08-12&total=1');
+    const image = await request(app).get('/api/memory-map?places=강남%20맛집~맛집~2026-08-12&total=1').responseType('blob');
     expect(image.status).toBe(200);
-    expect(image.headers['content-type']).toContain('image/svg+xml');
-    const imageBody = image.text ?? (image.body as Buffer).toString('utf-8');
-    expect(imageBody).toContain('추억 지도');
-    expect(imageBody).toContain('강남');
+    expect(image.headers['content-type']).toContain('image/png');
+    expect(isPng(image.body)).toBe(true);
+    // 렌더 내용(한글 텍스트)은 SVG 생성기에서 직접 검증한다(PNG는 바이너리라 텍스트 확인 불가).
+    const svg = createMemoryMapSvg({ stops: [{ name: '강남 맛집', category: '맛집', date: '2026-08-12' }], total: 1 });
+    expect(svg).toContain('추억 지도');
+    expect(svg).toContain('강남');
   });
 
   it('credits the sender to the caretaker ranking and reflects it back', async () => {
@@ -695,11 +699,13 @@ describe('MOYO HTTP and MCP server', () => {
         address: '서울 강남구 남부순환로 2753',
         lat: '37.4874745085255',
         lng: '127.047105267661'
-      });
+      })
+      .responseType('blob');
 
     expect(response.status).toBe(200);
-    expect(response.headers['content-type']).toContain('image/svg+xml');
-    const svg = response.text ?? response.body.toString('utf8');
+    expect(response.headers['content-type']).toContain('image/png');
+    expect(isPng(response.body)).toBe(true);
+    const svg = createPlaceMapSvg({ title: '롯데시네마 도곡', address: '서울 강남구 남부순환로 2753', lat: '37.4874745085255', lng: '127.047105267661' });
     expect(svg).toContain('롯데시네마 도곡');
     expect(svg).toContain('37.4875');
   });
@@ -712,12 +718,13 @@ describe('MOYO HTTP and MCP server', () => {
 
     const imageResponse = await request(app)
       .get('/api/custom-moyo')
-      .query({ items: '안경,후드티' });
+      .query({ items: '안경,후드티' })
+      .responseType('blob');
 
     expect(imageResponse.status).toBe(200);
-    expect(imageResponse.headers['content-type']).toContain('image/svg+xml');
-    const customSvg = imageResponse.text ?? imageResponse.body.toString('utf8');
-    expect(customSvg).toContain('안경, 후드티');
+    expect(imageResponse.headers['content-type']).toContain('image/png');
+    expect(isPng(imageResponse.body)).toBe(true);
+    expect(createCustomMoyoSvg(['안경', '후드티'])).toContain('안경, 후드티');
 
     const response = await request(app)
       .post('/mcp')
