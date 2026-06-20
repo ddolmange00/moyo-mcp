@@ -58,6 +58,33 @@ describe('analyzeGroupProfile', () => {
     const profile = analyzeGroupProfile(createMoyo('room-1', '2026-06-20'));
     expect(profile.visitCount).toBe(0);
     expect(profile.topAreas).toHaveLength(0);
+    expect(profile.chemistry).toHaveLength(0);
+    expect(profile.period).toBeNull();
+  });
+
+  it('공통 취향을 가진 멤버 짝을 케미로 도출한다', () => {
+    const moyo = moyoWith([], [
+      { member: '지현', tags: ['조용한 카페', '디저트'] },
+      { member: '민수', tags: ['조용한 곳', '디저트 맛집'] },
+      { member: '철수', tags: ['단체로 가기 좋은 곳'] }
+    ]);
+    const profile = analyzeGroupProfile(moyo);
+    expect(profile.chemistry.length).toBeGreaterThan(0);
+    // 지현·민수는 조용한 곳·디저트를 공유 → 케미 짝
+    const top = profile.chemistry[0];
+    expect(top.members).toEqual(expect.arrayContaining(['지현', '민수']));
+    expect(top.shared.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('결산 기간·멤버수·한줄정의를 채운다', () => {
+    const moyo = moyoWith(
+      [visit('성수', '카페', 1), visit('성수', '디저트', 2)],
+      [{ member: '지현', tags: ['조용한 카페'] }]
+    );
+    const profile = analyzeGroupProfile(moyo);
+    expect(profile.period).toEqual({ first: '2026-06-01', last: '2026-06-01' });
+    expect(profile.memberCount).toBeGreaterThanOrEqual(1);
+    expect(profile.oneLiner.length).toBeGreaterThan(0);
   });
 });
 

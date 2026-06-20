@@ -3,7 +3,8 @@ import {
   sameMonthDay,
   type Moyo,
   type MoyoNudgeState,
-  type MoyoNudgeType
+  type MoyoNudgeType,
+  type PlaceMemory
 } from './moyo.js';
 
 export interface MoyoNudgeResult {
@@ -151,11 +152,54 @@ function collectCandidates(input: {
     candidates.push({ type: 'care', score: 60, line: careStat.line });
   }
 
+  // 💌 관계 케어: 마지막으로 함께 다녀온 지 오래되면(첫 호출 때만) 슬쩍 모임을 제안한다.
+  const reunionLine = reunionLineFor(moyo, today);
+  if (reunionLine && isFirstCallToday) {
+    candidates.push({ type: 'ambient', score: 35, line: reunionLine });
+  }
+
   if (isFirstCallToday) {
     candidates.push({ type: 'ambient', score: 20, line: '🌱 오늘도 불러줘서 좋아요. 옆에서 자라고 있을게요.' });
   }
 
   return candidates;
+}
+
+/** 마지막 공동 방문 이후 21일 넘게 지났으면, 좋아하는 동네로 모임을 제안하는 한 줄. */
+function reunionLineFor(moyo: Moyo, today: string): string | null {
+  const visits = moyo.placeMemories ?? [];
+  const dates = visits.map((v) => v.date).filter(Boolean).sort();
+  if (dates.length === 0) {
+    return null;
+  }
+  const days = daysBetween(dates[dates.length - 1], today);
+  if (days < 21) {
+    return null;
+  }
+  const area = topAreaOf(visits);
+  const where = area ? `좋아하는 ${area}` : '좋아하던 동네';
+  return `💌 우리 함께 다녀온 지 ${days}일 됐어요. ${where}에 새로 가볼 만한 곳 찾아줄까요?`;
+}
+
+function topAreaOf(visits: PlaceMemory[]): string | undefined {
+  const count = new Map<string, number>();
+  for (const v of visits) {
+    if (v.area) {
+      count.set(v.area, (count.get(v.area) ?? 0) + 1);
+    }
+  }
+  return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+
+function daysBetween(a: string, b: string): number {
+  const pa = /^(\d{4})-(\d{2})-(\d{2})/u.exec(a);
+  const pb = /^(\d{4})-(\d{2})-(\d{2})/u.exec(b);
+  if (!pa || !pb) {
+    return 0;
+  }
+  const ua = Date.UTC(Number(pa[1]), Number(pa[2]) - 1, Number(pa[3]));
+  const ub = Date.UTC(Number(pb[1]), Number(pb[2]) - 1, Number(pb[3]));
+  return Math.round((ub - ua) / 86400000);
 }
 
 function anniversaryLineFor(moyo: Moyo, today: string): string | null {

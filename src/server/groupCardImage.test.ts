@@ -41,4 +41,17 @@ describe('createGroupCardSvg', () => {
     const empty = createGroupCardSvg({ code: '----', typeName: '우리 단톡방', blurb: '', topAreas: [], categoryMix: [], tasteTags: [] });
     expect(empty).toContain('<svg');
   });
+
+  it('renders the oneLiner subtitle and the 결산 stat strip', () => {
+    const card = createGroupCardSvg({
+      code: 'RKQF', typeName: '성수 단골형 카페러버', blurb: '조용한 즉흥파',
+      oneLiner: '성수만 파는 조용한 카페 덕후들', topAreas: [{ area: '성수', count: 3 }],
+      categoryMix: [{ label: '카페', pct: 100 }], tasteTags: ['조용한 곳'],
+      visitCount: 4, memberCount: 3, periodLabel: '6.1 ~ 6.21'
+    });
+    expect(card).toContain('성수만 파는 조용한 카페 덕후들');
+    expect(card).toContain('함께 4곳');
+    expect(card).toContain('멤버 3명');
+    expect(card).toContain('6.1 ~ 6.21');
+  });
 });

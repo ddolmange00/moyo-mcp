@@ -30,6 +30,14 @@ import {
   summarizeWhatMoyoRemembers
 } from './moyoPrivacy.js';
 import { analyzeGroupProfile, detectGroupAnalysisText, formatGroupAnalysis } from './moyoGroupProfile.js';
+import {
+  addWishlistPlace,
+  detectAddWishlistText,
+  detectShowWishlistText,
+  formatWishlistAdded,
+  parseWishlistPlace,
+  summarizeWishlist
+} from './moyoWishlist.js';
 
 export type MoyoStage = '새싹 모요' | '뽀송 모요' | '꽃송 모요';
 
@@ -101,6 +109,16 @@ export interface PlaceMemory {
   members?: string[];
 }
 
+/** 단톡방이 "다음에 가보고 싶다"고 모아둔 곳(위시리스트). 그룹 공유 기억 → 추천에 반영. */
+export interface WishlistPlace {
+  id: string;
+  name: string;
+  area?: string;
+  addedBy?: string;
+  date: string;
+  done?: boolean;
+}
+
 export interface Moyo {
   roomId: string;
   name: 'MOYO';
@@ -129,6 +147,8 @@ export interface Moyo {
   caretakers?: Record<string, CaretakerStats>;
   /** 멤버별 약속 가능 요일 집계(이름 → {가능, 불가, 선호시간대}). 최적 약속날짜 산출에 쓴다. optional(구버전 호환). */
   availability?: Record<string, { available: string[]; unavailable: string[]; times?: string[] }>;
+  /** "다음에 가보고 싶은 곳" 위시리스트. 그룹 공유 기억 → 추천에 반영. optional(구버전 호환). */
+  wishlist?: WishlistPlace[];
 }
 
 export type MoyoNudgeType = 'birthday' | 'anniversary' | 'evolution' | 'care' | 'ambient';
@@ -180,6 +200,8 @@ export type ChatIntent =
   | 'forget_memory'
   | 'nudge_setting'
   | 'group_analysis'
+  | 'add_wishlist'
+  | 'show_wishlist'
   | 'smalltalk'
   | 'fallback';
 
@@ -606,6 +628,16 @@ export function talkToMoyo(moyo: Moyo, input: MoyoChatInput): MoyoChatResult {
     return buildChatResult(startedExperience, withChatExperience, 'group_analysis', moyoBubble(formatGroupAnalysis(analyzeGroupProfile(withChatExperience))));
   }
 
+  if (intent === 'show_wishlist') {
+    return buildChatResult(startedExperience, withChatExperience, 'show_wishlist', moyoBubble(summarizeWishlist(withChatExperience)));
+  }
+
+  if (intent === 'add_wishlist') {
+    const place = parseWishlistPlace(cleanText, input.today, input.sender);
+    const updatedMoyo = gainExperience(addWishlistPlace(withChatExperience, place), 'event');
+    return buildChatResult(startedExperience, updatedMoyo, 'add_wishlist', moyoBubble(formatWishlistAdded(place)));
+  }
+
   if (intent === 'remember_visit') {
     const visit = parsePlaceVisit(cleanText, input.today);
     const remembered = rememberPlaceVisit(withChatExperience, visit);
@@ -755,6 +787,13 @@ function detectChatIntent(text: string): ChatIntent {
   const compact = text.replace(/\s/g, '');
   if (detectGroupAnalysisText(compact)) {
     return 'group_analysis';
+  }
+  // 위시리스트: 조회("위시리스트 보여줘")가 추가보다 먼저, 둘 다 방문/추천보다 먼저.
+  if (detectShowWishlistText(compact)) {
+    return 'show_wishlist';
+  }
+  if (detectAddWishlistText(compact)) {
+    return 'add_wishlist';
   }
   if (detectMemoryMapText(compact)) {
     return 'memory_map';

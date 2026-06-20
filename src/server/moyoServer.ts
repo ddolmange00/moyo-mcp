@@ -133,13 +133,21 @@ export function createMoyoHttpApp(options: MoyoHttpAppOptions) {
       const [label, pct] = entry.split('~');
       return { label, pct: Number(pct) || 0 };
     });
+    const numOrUndef = (v: unknown): number | undefined => {
+      const n = Number(singleQueryValue(v));
+      return Number.isFinite(n) ? n : undefined;
+    };
     const svg = createGroupCardSvg({
       code: singleQueryValue(req.query.code) ?? '----',
       typeName: singleQueryValue(req.query.type) ?? '우리 단톡방',
       blurb: singleQueryValue(req.query.blurb) ?? '',
       topAreas,
       categoryMix,
-      tasteTags: split(req.query.tags)
+      tasteTags: split(req.query.tags),
+      oneLiner: singleQueryValue(req.query.oneliner) ?? undefined,
+      visitCount: numOrUndef(req.query.visits),
+      memberCount: numOrUndef(req.query.members),
+      periodLabel: singleQueryValue(req.query.period) ?? undefined
     });
     sendCardPng(res, svg, 600);
   });
@@ -261,21 +269,23 @@ export function createMoyoMcpServer(
   server.registerTool(
     'talk_to_moyo',
     {
-      title: '모요와 대화하기 (단톡방 AI 펫)',
+      title: '모요 — 단톡방 집단기억·정체성 엔진 (AI 펫)',
       description: [
-        '카카오톡 단톡방에 사는 AI 펫 "모요"와 대화하는 단일 진입점입니다. "모요야"로 부르는 자연어 메시지를 받아 의도를 파악해 처리하고, 부를수록 모요가 추억을 먹고 자랍니다(XP·레벨·성장단계 반환).',
+        '카카오톡 단톡방의 "집단 기억·정체성 엔진"입니다. 단톡방이 함께 다녀온 곳과 멤버 취향이 쌓일수록, 그 방만의 데이터로 "우리가 누구인지"를 분석하고 "우리에게 맞는" 추천·결산·관계 케어를 돌려줍니다. 그 데이터를 모으는 일상 접점이 바로 펫 "모요" — "모요야"로 부를수록 추억을 먹고 자랍니다(XP·레벨·성장단계).',
+        '※ 1:1 검색 유틸과 다른 점: 주체가 "개인"이 아니라 "단톡방(그룹)"이고, 그 방의 누적 데이터는 다른 누구도 복제할 수 없습니다.',
         '',
-        '■ 모요만의 차별점',
-        '- 우리를 아는 추천: 단톡방이 함께 다녀온 장소를 기억했다가 다음 추천에 엮어줍니다.',
-        '- 단톡방 MBTI·결산: 등록된 방문·취향만으로 우리 단톡방의 성향(자주 간 동네·입맛·분위기)을 4축 유형으로 분석해 공유 카드로 보여주고, "우리가 좋아할 만한 곳" 추천에 그대로 반영합니다.',
-        '- 그룹 취향 균형: 멤버별 취향을 모아 아무도 소외되지 않게(least-misery) 후보를 고르고, 충족/미충족을 정직하게 보여줍니다.',
-        '- 추억 지도: 함께 다녀온 곳을 지도 이미지로 그려줍니다.',
+        '■ 모요만의 차별점 (우리 단톡방 누적 데이터 = 해자)',
+        '- 단톡방 결산·MBTI: 방문·취향만으로 우리 방 성향을 4축 유형 + "한 줄 정의" + 취향 케미(누가 누구랑 잘 맞는지) + 기간·곳 통계로 분석해 Wrapped 스타일 공유 카드로 보여줍니다.',
+        '- 우리를 아는 추천: 함께 다녀온 곳을 기억해 겹치지 않게 고르고, "우리가 좋아할 만한 곳"은 누적 취향을 그대로 반영합니다(객관적 맛집 검색과 다른 "그룹 개인화").',
+        '- 그룹 취향 균형: 멤버 취향을 모아 아무도 소외되지 않게(least-misery) 고르고 충족/미충족을 정직하게 보여줍니다.',
+        '- 위시리스트: "다음에 가보고 싶다"를 단톡방 공유로 모아뒀다가 그 동네 추천 때 1순위로 꺼냅니다.',
+        '- 추억 지도 + 관계 케어: 함께 간 곳을 지도로 그리고, 오래 안 모였으면 좋아하는 동네로 모임을 슬쩍 제안합니다.',
         '',
         '■ 처리하는 요청',
-        '장소/맛집/카페/영화관 추천(조건 필터+추천 이유, 맛집은 한식·중식·일식 등 종류별·테마별 세분화), 취향 맞춤 추천("우리가 좋아할 만한 곳"=누적 취향 반영), 단톡방 분석·MBTI·결산, 두 곳 이상의 중간지점(멤버 위치 종합), 회식·데이트·산책·자전거 테마 코스, 약속 날짜 자동 조율("나 토요일 가능해" 모아 최적 날짜 선정), 생일·기념일 챙김, 함께 간 곳 기억·멤버 취향 기억, 추억 회상·추억 지도, 집사 랭킹, 밥/물/산책/씻기/재워주기 돌봄, 모요 외형 커스터마이징.',
+        '단톡방 분석·MBTI·결산·취향 케미, 취향 맞춤 추천("우리가 좋아할 만한 곳"), 장소/맛집/카페/영화관 추천(조건 필터+이유, 맛집 종류별·테마별 세분화), 위시리스트 담기·보기("다음에 성수 어니언 가보고 싶어"), 두 곳 이상 중간지점, 회식·데이트·산책·자전거 코스, 약속 날짜 자동 조율, 생일·기념일 챙김, 함께 간 곳 기억·멤버 취향 기억, 추억 회상·추억 지도, 집사 랭킹, 밥/물/산책/씻기/재워주기 돌봄, 모요 외형 커스터마이징.',
         '',
         '■ 호출 예시',
-        '"모요야 강남이랑 홍대 중간 맛집 추천해줘" · "모요야 우리 단톡방 MBTI 분석해줘" · "모요야 우리가 좋아할 만한 맛집 추천해줘" · "모요야 지현이는 조용한 카페 좋아해" · "모요야 우리 어제 성수 어니언 카페 갔었어" · "모요야 우리 추억 지도 보여줘" · "모요야 민수 생일 8월 12일로 기억해줘" · "모요야 밥 줘"',
+        '"모요야 우리 단톡방 결산 보여줘" · "모요야 우리 단톡방 MBTI 분석해줘" · "모요야 우리가 좋아할 만한 맛집 추천해줘" · "모요야 다음에 성수 어니언 카페 가보고 싶어" · "모요야 우리 위시리스트 보여줘" · "모요야 우리 어제 성수 어니언 카페 갔었어" · "모요야 지현이는 조용한 카페 좋아해" · "모요야 우리 추억 지도 보여줘" · "모요야 밥 줘"',
         '',
         '결과: 모요의 말풍선 답변 + 추천 장소 카드/지도 이미지 + XP·레벨·컨디션. 단톡방(roomId)별로 성장·기억·취향이 영구 저장됩니다.',
         '',
@@ -529,15 +539,28 @@ function buildKakaoMapLink(card: NonNullable<EnhancedMoyoChatResult['cards']>[nu
 
 function buildGroupCardImageUrl(baseUrl: string, moyo: Moyo): string {
   const profile = analyzeGroupProfile(moyo);
+  const periodLabel = profile.period
+    ? `${shortDate(profile.period.first)} ~ ${shortDate(profile.period.last)}`
+    : '';
   const params = new URLSearchParams({
     code: profile.code,
     type: profile.typeName,
     blurb: profile.blurb,
+    oneliner: profile.oneLiner,
     areas: profile.topAreas.map((a) => `${a.area}~${a.count}`).join('|'),
     cats: profile.categoryMix.map((c) => `${c.label}~${c.pct}`).join('|'),
-    tags: profile.tasteTags.join('|')
+    tags: profile.tasteTags.join('|'),
+    visits: String(profile.visitCount),
+    members: String(profile.memberCount),
+    period: periodLabel
   });
   return `${baseUrl}/api/group-card?${params.toString()}`;
+}
+
+/** YYYY-MM-DD → M.D. */
+function shortDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/u.exec(iso);
+  return m ? `${Number(m[2])}.${Number(m[3])}` : iso;
 }
 
 function buildMemoryMapImageUrl(baseUrl: string, moyo: Moyo): string {

@@ -16,6 +16,43 @@ export interface GroupProfile {
   blurb: string;
   /** 분석을 뒷받침하는 근거 문장들. */
   evidence: string[];
+  /** 결산용: 기록이 쌓인 기간(첫 방문~최근 방문). 데이터 없으면 null. */
+  period: { first: string; last: string } | null;
+  /** 취향을 등록한 멤버 수. */
+  memberCount: number;
+  /** 멤버 간 취향 케미(공통 취향 태그를 공유하는 짝). */
+  chemistry: Array<{ members: [string, string]; shared: string[] }>;
+  /** 우리 방 한 줄 정의(결산 헤드라인). */
+  oneLiner: string;
+}
+
+/** 멤버별 취향 태그를 짧은 라벨로 모은다(케미 비교용). */
+function memberTasteLabels(preferences: MemberPreference[]): Map<string, Set<string>> {
+  const map = new Map<string, Set<string>>();
+  for (const pref of preferences) {
+    const labels = new Set(pref.tags.map(shortTaste));
+    if (labels.size > 0) {
+      map.set(pref.member, labels);
+    }
+  }
+  return map;
+}
+
+/** 공통 취향 태그를 공유하는 멤버 짝을 찾는다(취향 케미). 공유 태그 수 내림차순. */
+function computeChemistry(preferences: MemberPreference[]): Array<{ members: [string, string]; shared: string[] }> {
+  const byMember = [...memberTasteLabels(preferences).entries()];
+  const pairs: Array<{ members: [string, string]; shared: string[] }> = [];
+  for (let i = 0; i < byMember.length; i += 1) {
+    for (let j = i + 1; j < byMember.length; j += 1) {
+      const [a, aTags] = byMember[i];
+      const [b, bTags] = byMember[j];
+      const shared = [...aTags].filter((t) => bTags.has(t));
+      if (shared.length > 0) {
+        pairs.push({ members: [a, b], shared });
+      }
+    }
+  }
+  return pairs.sort((x, y) => y.shared.length - x.shared.length).slice(0, 3);
 }
 
 // 카테고리를 미식/카페/그외로 묶는 단서.
@@ -118,7 +155,30 @@ export function analyzeGroupProfile(moyo: Moyo): GroupProfile {
     evidence.push('약속 날짜를 모아 잡은 기록이 있어요(계획파).');
   }
 
-  return { visitCount: visits.length, topAreas, categoryMix, tasteTags, code, typeName, typeEmoji, blurb, evidence };
+  // ── 결산 메타 ──
+  const dates = visits.map((v) => v.date).filter(Boolean).sort();
+  const period = dates.length > 0 ? { first: dates[0], last: dates[dates.length - 1] } : null;
+  const memberCount = new Set([
+    ...preferences.map((p) => p.member),
+    ...visits.flatMap((v) => v.members ?? [])
+  ].filter(Boolean)).size;
+  const chemistry = computeChemistry(preferences);
+  const oneLiner = buildOneLiner(axisER, axisGK, axisQN, topAreas[0]?.area, tasteTags);
+
+  return {
+    visitCount: visits.length, topAreas, categoryMix, tasteTags, code, typeName, typeEmoji, blurb, evidence,
+    period, memberCount, chemistry, oneLiner
+  };
+}
+
+/** 우리 방 한 줄 정의 — 짧고 자랑하고 싶은 카피. */
+function buildOneLiner(er: string, gk: string, qn: string, topArea: string | undefined, tasteTags: string[]): string {
+  const place = topArea ? `${topArea}만 파는` : '';
+  const vibe = qn === 'Q' ? '조용한' : '왁자한';
+  const what = gk === 'K' ? '카페 덕후들' : '미식 원정대';
+  const mover = er === 'E' ? '새 동네 탐험하는' : place || '단골만 가는';
+  const taste = tasteTags[0] ? ` (${tasteTags[0]} 진심)` : '';
+  return `${mover} ${vibe} ${what}${taste}`.replace(/\s+/g, ' ').trim();
 }
 
 function nameType(er: string, gk: string, qn: string, pf: string, topArea?: string): { typeName: string; typeEmoji: string; blurb: string } {
@@ -156,12 +216,27 @@ export function formatGroupAnalysis(profile: GroupProfile): string {
   }
   const lines: string[] = [];
   lines.push(`${profile.typeEmoji} 우리 단톡방은 "${profile.typeName}" (${profile.code})`);
+  lines.push(`한 줄 정의: ${profile.oneLiner}`);
   lines.push(profile.blurb);
   lines.push('');
   for (const ev of profile.evidence) {
     lines.push(`· ${ev}`);
   }
+  if (profile.period) {
+    lines.push(`· 함께한 기록: ${formatDate(profile.period.first)} ~ ${formatDate(profile.period.last)} · ${profile.visitCount}곳`);
+  }
+  // 취향 케미: 공통 취향을 가진 멤버 짝.
+  if (profile.chemistry.length > 0) {
+    const top = profile.chemistry[0];
+    lines.push(`· 취향 케미: ${top.members[0]} ↔ ${top.members[1]} (${top.shared.slice(0, 2).join('·')})`);
+  }
   lines.push('');
   lines.push('이 분석은 "우리가 좋아할 만한 곳 추천해줘"처럼 부르면 추천에도 그대로 반영돼요.');
   return lines.join('\n');
+}
+
+/** YYYY-MM-DD → M.D 표기. */
+function formatDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/u.exec(iso);
+  return m ? `${Number(m[2])}.${Number(m[3])}` : iso;
 }
