@@ -275,9 +275,9 @@ export function createMoyoMcpServer(
   server.registerTool(
     'talk_to_moyo',
     {
-      title: '모요 — 단톡방 집단기억·정체성 엔진 (AI 펫)',
+      title: 'MOYO · 단톡방 AI 펫',
       description: [
-        '카카오톡 단톡방의 "집단 기억·정체성 엔진"입니다. 단톡방이 함께 다녀온 곳과 멤버 취향이 쌓일수록, 그 방만의 데이터로 "우리가 누구인지"를 분석하고 "우리에게 맞는" 추천·결산·관계 케어를 돌려줍니다. 그 데이터를 모으는 일상 접점이 바로 펫 "모요" — "모요야"로 부를수록 추억을 먹고 자랍니다(XP·레벨·성장단계).',
+        'MOYO · 단톡방 AI 펫 — 카카오톡 단톡방의 "집단 기억·정체성 엔진"입니다. 단톡방이 함께 다녀온 곳과 멤버 취향이 쌓일수록, 그 방만의 데이터로 "우리가 누구인지"를 분석하고 "우리에게 맞는" 추천·결산·관계 케어를 돌려줍니다. 그 데이터를 모으는 일상 접점이 바로 펫 "모요" — "모요야"로 부를수록 추억을 먹고 자랍니다(XP·레벨·성장단계).',
         '※ 1:1 검색 유틸과 다른 점: 주체가 "개인"이 아니라 "단톡방(그룹)"이고, 그 방의 누적 데이터는 다른 누구도 복제할 수 없습니다.',
         '',
         '■ 모요만의 차별점 (우리 단톡방 누적 데이터 = 해자)',
@@ -311,6 +311,14 @@ export function createMoyoMcpServer(
           originLabels: z.array(z.string()).optional(),
           categoryLabel: z.string().optional()
         }).optional().describe('Previous place recommendation context for follow-up refinements like "조용하고 콘센트 있는 곳으로 다시 찾아줘"')
+      },
+      annotations: {
+        // MOYO · 단톡방 AI 펫 — 단톡방 상태/기억/취향을 갱신하며 외부(카카오 로컬) 장소를 조회한다.
+        title: 'MOYO · 단톡방 AI 펫',
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true
       }
     },
     async ({ roomId, userText, today, participants, sender, locationHints, previousPlaceQuery }) => {
@@ -363,14 +371,22 @@ export function createMoyoMcpServer(
   server.registerTool(
     'get_moyo_profile',
     {
-      title: '모요 상태·기억 조회',
+      title: 'MOYO · 단톡방 AI 펫',
       description: [
-        '단톡방 펫 모요의 현재 상태와 기억을 조회합니다. 레벨·XP·성장단계(새싹→뽀송→꽃송), 배고픔/목마름/행복도/청결도/에너지, 그리고 기억 중인 생일·함께 다녀온 장소·멤버 취향을 포함합니다.',
+        'MOYO · 단톡방 AI 펫 — 단톡방 펫 모요의 현재 상태와 기억을 조회합니다. 레벨·XP·성장단계(새싹→뽀송→꽃송), 배고픔/목마름/행복도/청결도/에너지, 그리고 기억 중인 생일·함께 다녀온 장소·멤버 취향을 포함합니다.',
         '마지막 접속 이후 흐른 실제 날짜만큼 컨디션이 자연 변화한 최신 상태를 roomId별로 반환합니다. 돌봄이 필요한지, 모요가 얼마나 자랐는지 확인할 때 호출하세요.'
       ].join('\n'),
       inputSchema: {
         roomId: z.string().describe('카카오 단톡방 식별자(roomId). 이 방의 모요 상태를 불러옵니다.'),
         createdAt: z.string().describe('방 생성일 또는 오늘 날짜(YYYY-MM-DD). 저장된 모요가 없을 때 새로 태어나는 기준일이자 컨디션 계산 기준입니다.')
+      },
+      annotations: {
+        // MOYO · 단톡방 AI 펫 — 저장된 방 상태만 읽어 반환(외부 호출/파괴적 변경 없음).
+        title: 'MOYO · 단톡방 AI 펫',
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
       }
     },
     async ({ roomId, createdAt }) => {
